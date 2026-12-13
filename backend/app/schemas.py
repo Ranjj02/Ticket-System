@@ -160,3 +160,25 @@ class EventOut(BaseModel):
     @field_serializer("starts_at")
     def _utc(self, v: datetime) -> str:
         return v.replace(tzinfo=timezone.utc).isoformat()
+
+
+# ---------- Bookings ----------
+class BookIn(BaseModel):
+    tickets: StrictInt = Field(ge=1, description="Whole number of tickets, at least 1")
+
+
+class BookingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_id: int
+    tickets: int
+    total_price: float
+    booked_at: datetime
+    status: str
+    can_cancel: bool
+    event: EventOut
+
+    @field_serializer("booked_at")
+    def _utc(self, v: datetime) -> str:
+        return v.replace(tzinfo=timezone.utc).isoformat()
