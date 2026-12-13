@@ -68,8 +68,16 @@ class BookingService:
         if booking.event.has_started():
             raise BadRequestError("This event has already started; the booking can no longer be cancelled")
 
-        booking.status = BookingStatus.CANCELLED.value
-        booking.cancelled_at = utcnow()
+        # Flip the status only if it is still confirmed, so two simultaneous
+        # cancel requests can't both return the seats.
+        flipped = self.db.execute(
+            update(Booking)
+            .where(Booking.id == booking.id, Booking.status == BookingStatus.CONFIRMED.value)
+            .values(status=BookingStatus.CANCELLED.value, cancelled_at=utcnow())
+        )
+        if flipped.rowcount == 0:
+            self.db.rollback()
+            raise ConflictError("This booking is already cancelled")
         self.db.execute(
             update(Event)
             .where(Event.id == booking.event_id)
