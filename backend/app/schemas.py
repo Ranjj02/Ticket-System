@@ -118,6 +118,29 @@ class EventUpdate(BaseModel):
     _when = field_validator("starts_at")(to_naive_utc)
 
 
+class EventSearch(BaseModel):
+    """Query-string filters for GET /api/events/search. All are optional."""
+
+    q: str | None = None
+    name: str | None = None
+    venue: str | None = None
+    category: Category | None = None
+    date_from: datetime | None = None
+    date_to: datetime | None = None
+    min_price: float | None = Field(default=None, ge=0)
+    max_price: float | None = Field(default=None, ge=0)
+
+    @field_validator("date_from", "date_to")
+    @classmethod
+    def _utc(cls, v: datetime | None) -> datetime | None:
+        return to_naive_utc(v) if v else None
+
+    @field_validator("q", "name", "venue")
+    @classmethod
+    def _blank_is_none(cls, v: str | None) -> str | None:
+        return (v.strip() or None) if v is not None else None
+
+
 class AddSeatsIn(BaseModel):
     seats: StrictInt = Field(ge=1)
 

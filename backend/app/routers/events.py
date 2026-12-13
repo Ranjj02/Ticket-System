@@ -1,10 +1,12 @@
 """/api/events endpoints. Reads need a logged-in user; writes need an admin."""
-from fastapi import APIRouter, Depends, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import get_current_user, require_admin
-from ..schemas import AddSeatsIn, EventIn, EventOut, EventUpdate
+from ..schemas import AddSeatsIn, EventIn, EventOut, EventSearch, EventUpdate
 from ..services.event_service import EventService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
@@ -17,6 +19,11 @@ def _service(db: Session = Depends(get_db)) -> EventService:
 @router.get("", response_model=list[EventOut], dependencies=[Depends(get_current_user)])
 def list_events(service: EventService = Depends(_service)):
     return service.list_upcoming()
+
+
+@router.get("/search", response_model=list[EventOut], dependencies=[Depends(get_current_user)])
+def search_events(filters: Annotated[EventSearch, Query()], service: EventService = Depends(_service)):
+    return service.search(filters)
 
 
 @router.post("", response_model=EventOut, status_code=201, dependencies=[Depends(require_admin)])
