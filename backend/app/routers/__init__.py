@@ -1,8 +1,9 @@
 """Router registration lives here so main.py stays small."""
 from fastapi import FastAPI
 
-from . import auth
+from . import auth, events
 
 
 def register_routers(app: FastAPI) -> None:
     app.include_router(auth.router)
+    app.include_router(events.router)
