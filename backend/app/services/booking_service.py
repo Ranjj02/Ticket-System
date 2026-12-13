@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
-from ..errors import BadRequestError, NotFoundError
+from ..errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from ..models import Booking, BookingStatus, Event, User, utcnow
 
 
@@ -56,3 +56,25 @@ class BookingService:
             .order_by(Booking.booked_at.desc(), Booking.id.desc())
         )
         return list(self.db.scalars(stmt))
+
+    def cancel(self, user: User, booking_id: int) -> Booking:
+        booking = self.db.get(Booking, booking_id)
+        if booking is None:
+            raise NotFoundError(f"Booking {booking_id} not found")
+        if booking.user_id != user.id:
+            raise ForbiddenError("You can only cancel your own bookings")
+        if booking.status == BookingStatus.CANCELLED.value:
+            raise ConflictError("This booking is already cancelled")
+        if booking.event.has_started():
+            raise BadRequestError("This event has already started; the booking can no longer be cancelled")
+
+        booking.status = BookingStatus.CANCELLED.value
+        booking.cancelled_at = utcnow()
+        self.db.execute(
+            update(Event)
+            .where(Event.id == booking.event_id)
+            .values(seats_available=Event.seats_available + booking.tickets)
+        )
+        self.db.commit()
+        self.db.refresh(booking)
+        return booking
