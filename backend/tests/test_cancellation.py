@@ -77,3 +77,27 @@ def test_cancel_missing_booking_returns_404(client, user_headers):
 
 def test_cancel_requires_auth(client):
     assert client.post("/api/bookings/1/cancel").status_code == 401
+
+
+
+def test_stale_double_cancel_does_not_return_seats_twice(app, client, user_headers, create_event):
+    """Two requests that both loaded the booking before either one cancelled it."""
+    import pytest
+
+    from app.errors import ConflictError
+    from app.models import Booking
+    from app.services.booking_service import BookingService
+
+    ev = create_event(seats_available=10)
+    booking_id = book(client, user_headers, ev["id"], tickets=4)["id"]
+
+    with app.state.session_factory() as first, app.state.session_factory() as second:
+        stale = second.get(Booking, booking_id)  # 'second' now holds a confirmed copy
+        owner = stale.user
+        _ = stale.event
+
+        BookingService(first).cancel(first.get(Booking, booking_id).user, booking_id)
+        with pytest.raises(ConflictError):
+            BookingService(second).cancel(owner, booking_id)
+
+    assert seats_of(client, user_headers, ev["id"]) == 10

@@ -7,10 +7,17 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
+from app import security
 from app.config import Settings
 from app.main import create_app
 
 ADMIN_EMAIL = "admin@test.com"
+
+
+@pytest.fixture(autouse=True)
+def _fast_hashing(monkeypatch):
+    """Minimum bcrypt cost in tests; production keeps the default."""
+    monkeypatch.setattr(security, "BCRYPT_ROUNDS", 4)
 
 
 @pytest.fixture
